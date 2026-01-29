@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    
+    <style>
+        @keyframes gradientFlow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        @keyframes sparkleFloat { 0% { transform: translateY(0) rotate(0deg); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(-100vh) rotate(360deg); opacity: 0; } }
+        @keyframes moodPop { 0% { transform: translate(-50%, -50%) scale(0); opacity: 0; } 50% { transform: translate(-50%, -50%) scale(1.5); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0; } }
+        
+        body {
+            margin: 0; background: linear-gradient(-45deg, #ff007f, #ff85a2, #fbb1bd, #7b2cbf);
+            background-size: 400% 400%; animation: gradientFlow 10s ease infinite;
+            font-family: 'Montserrat', sans-serif; color: white; text-align: center;
+            min-height: 100vh; overflow-x: hidden;
+        }
+
+        .main-box {
+            position: relative; z-index: 10; background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(20px); margin: 40px auto; padding: 40px;
+            width: 90%; max-width: 850px; border-radius: 50px; border: 2px solid rgba(255, 255, 255, 0.4);
+        }
+
+        .names-header { font-size: clamp(20px, 8vw, 45px); font-weight: 900; margin-bottom: 20px; white-space: nowrap; text-transform: uppercase; }
+
+        #mood-overlay {
+            position: fixed; top: 50%; left: 50%; z-index: 1000; pointer-events: none; 
+            display: none; font-size: 150px; animation: moodPop 3s forwards;
+        }
+
+        .tab-container { display: flex; justify-content: center; gap: 8px; margin-bottom: 30px; flex-wrap: wrap; }
+        .tab-btn {
+            background: #ff007f; color: white; border: none; padding: 10px 15px;
+            border-radius: 12px; font-weight: 900; cursor: pointer; box-shadow: 0 4px 0 #9d004f; font-size: 0.8rem;
+        }
+
+        .page { display: none; animation: fadeIn 0.5s; }
+        .active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* CHAT STYLES */
+        #chat-display { height: 300px; background: rgba(0,0,0,0.1); border-radius: 20px; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+        .chat-bubble { padding: 12px; border-radius: 20px; width: fit-content; max-width: 70%; text-align: left; font-size: 0.9rem; }
+        .bubble-suhaliya { background: #9d004f; color: white; align-self: flex-start; }
+        .bubble-ella-jane { background: #fbb1bd; color: #9d004f; align-self: flex-end; }
+
+        /* CARD STYLES (EVENTS & SECRETS) */
+        .card { background: white; color: #333; padding: 20px; border-radius: 20px; margin: 15px 0; text-align: left; position: relative; }
+        .delete-btn { position: absolute; top: 10px; right: 10px; background: none; border: none; color: #ff007f; font-weight: 900; cursor: pointer; }
+        input, select { padding: 10px; border-radius: 10px; border: none; margin: 5px; font-family: inherit; }
+    </style>
+</head>
+<body>
+
+<div id="mood-overlay"></div>
+
+<div class="main-box">
+    <div class="names-header">SUHALIYA ★ <span>ELLA-JANE</span></div>
+
+    <div class="tab-container">
+        <button class="tab-btn" onclick="openPage('home')">HOME</button>
+        <button class="tab-btn" onclick="openPage('chat')">CHAT</button>
+        <button class="tab-btn" onclick="openPage('events')">EVENTS</button>
+        <button class="tab-btn" onclick="openPage('music')">SONGS</button>
+        <button class="tab-btn" onclick="openPage('secret')">VAULT</button>
+    </div>
+
+    <div id="home" class="page active">
+        <h1 style="font-size: 60px;">💋</h1>
+        <h2>LIVE BFF HUB</h2>
+        <p>Updates show on both laptops!</p>
+    </div>
+
+    <div id="chat" class="page">
+        <div id="chat-display"></div>
+        <div style="margin-top:15px;">
+            <select id="chatName"><option value="Suhaliya">Suhaliya</option><option value="Ella-Jane">Ella-Jane</option></select>
+            <input type="text" id="chatMsg" placeholder="Type..." style="width:40%;" onkeypress="if(event.key==='Enter') pushChat()">
+            <button class="tab-btn" onclick="pushChat()" style="box-shadow:none">SEND</button>
+            <button class="tab-btn" onclick="sendMood('💖')" style="box-shadow:none">💖</button>
+            <button class="tab-btn" onclick="sendMood('🔥')" style="box-shadow:none">🔥</button>
+        </div>
+    </div>
+
+    <div id="events" class="page">
+        <div style="background: rgba(255,255,255,0.2); padding: 20px; border-radius: 20px;">
+            <input type="text" id="evName" placeholder="Event Name">
+            <input type="date" id="evDate">
+            <button class="tab-btn" style="box-shadow:none" onclick="pushEvent()">ADD EVENT</button>
+        </div>
+        <div id="event-list-display"></div>
+    </div>
+
+    <div id="music" class="page">
+        <p>Sia - Cheap Thrills</p>
+        <iframe width="100%" height="315" src="https://www.youtube.com/embed/nYh-n7EOtMA" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+    </div>
+
+    <div id="secret" class="page">
+        <div id="vault-lock">
+            <h2>Enter #GirlCode</h2>
+            <input type="password" id="passInput">
+            <button class="tab-btn" onclick="checkPass()">UNLOCK</button>
+        </div>
+        <div id="vault-content" style="display:none;">
+            <input type="text" id="secText" placeholder="Secret..." style="width:60%;">
+            <button class="tab-btn" onclick="pushSecret()">SAVE</button>
+            <div id="secret-display"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyBGRvqeAGhZFCH87Il3RbFf_s3ld3Tl4YA",
+        authDomain: "ejs-vault.firebaseapp.com",
+        databaseURL: "https://ejs-vault-default-rtdb.firebaseio.com",
+        projectId: "ejs-vault",
+        storageBucket: "ejs-vault.firebasestorage.app",
+        messagingSenderId: "109266725852",
+        appId: "1:109266725852:web:5f37abd1e8329c61c7bd19"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // LIVE SYNC: CHAT
+    db.ref('chats').limitToLast(15).on('value', (s) => {
+        const data = s.val(); const display = document.getElementById('chat-display'); display.innerHTML = '';
+        for (let id in data) {
+            const isElla = data[id].name === "Ella-Jane";
+            display.innerHTML += `<div class="chat-bubble ${isElla ? 'bubble-ella-jane' : 'bubble-suhaliya'}"><b>${data[id].name}</b>${data[id].msg}</div>`;
+        }
+        display.scrollTop = display.scrollHeight;
+    });
+
+    // LIVE SYNC: EVENTS
+    db.ref('events').on('value', (s) => {
+        const data = s.val(); const display = document.getElementById('event-list-display'); display.innerHTML = '';
+        for (let id in data) {
+            display.innerHTML += `<div class="card"><button class="delete-btn" onclick="deleteItem('events','${id}')">×</button><strong>${data[id].name}</strong><div id="timer-${id}" style="color:#ff007f; font-weight:900; margin-top:5px;">Loading...</div></div>`;
+        }
+    });
+
+    // LIVE SYNC: SECRETS
+    db.ref('secrets').on('value', (s) => {
+        const data = s.val(); const display = document.getElementById('secret-display'); display.innerHTML = '';
+        for (let id in data) {
+            display.innerHTML += `<div class="card"><button class="delete-btn" onclick="deleteItem('secrets','${id}')">×</button>${data[id].msg}</div>`;
+        }
+    });
+
+    // LIVE SYNC: MOOD
+    db.ref('currentMood').on('value', (s) => {
+        const val = s.val();
+        if(val && val.ts > Date.now() - 5000) {
+            const o = document.getElementById('mood-overlay'); o.innerText = val.emoji; o.style.display = 'block';
+            setTimeout(() => o.style.display = 'none', 3000);
+        }
+    });
+
+    // PUSH FUNCTIONS
+    function pushChat() { const m = document.getElementById('chatMsg').value; if(m) db.ref('chats').push({name:document.getElementById('chatName').value, msg:m}); document.getElementById('chatMsg').value=''; }
+    function pushEvent() { const n = document.getElementById('evName').value; const d = document.getElementById('evDate').value; if(n && d) db.ref('events').push({name:n, date:d}); }
+    function pushSecret() { const m = document.getElementById('secText').value; if(m) db.ref('secrets').push({msg:m}); document.getElementById('secText').value=''; }
+    function sendMood(e) { db.ref('currentMood').set({emoji:e, ts: Date.now()}); }
+    function deleteItem(p, id) { db.ref(`${p}/${id}`).remove(); }
+    
+    function openPage(n) { document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); document.getElementById(n).classList.add('active'); }
+    function checkPass() { if(document.getElementById('passInput').value === "#GirlCode") { document.getElementById('vault-lock').style.display='none'; document.getElementById('vault-content').style.display='block'; } }
+
+    // COUNTDOWN ENGINE
+    setInterval(() => {
+        db.ref('events').once('value', (s) => {
+            const data = s.val();
+            for (let id in data) {
+                const diff = new Date(data[id].date).getTime() - new Date().getTime();
+                const el = document.getElementById(`timer-${id}`);
+                if (el) {
+                    if (diff > 0) {
+                        const d = Math.floor(diff / 86400000); const h = Math.floor((diff % 86400000) / 3600000);
+                        const m = Math.floor((diff % 3600000) / 60000); const sec = Math.floor((diff % 60000) / 1000);
+                        el.innerText = `${d}d ${h}h ${m}m ${sec}s`;
+                    } else { el.innerText = "IT'S TIME! ✨"; }
+                }
+            }
+        });
+    }, 1000);
+</script>
+</body>
+</html>  
